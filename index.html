@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>imagediff</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #0a0a0f; color: #e0e0e0; font-family: 'SF Mono', monospace; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; }
+h1 { font-size: 16px; color: #4a9eff; margin-bottom: 12px; }
+.container { position: relative; width: 80vw; max-width: 900px; aspect-ratio: 16/9; overflow: hidden; border: 1px solid #333; border-radius: 8px; cursor: ew-resize; user-select: none; }
+.container img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
+.container .after { clip-path: inset(0 0 0 50%); }
+.slider { position: absolute; top: 0; bottom: 0; width: 3px; background: #4a9eff; left: 50%; transform: translateX(-50%); z-index: 10; pointer-events: none; }
+.slider::before { content: '⟨⟩'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #4a9eff; color: #000; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.label { position: absolute; top: 8px; padding: 4px 10px; background: rgba(0,0,0,0.7); border-radius: 4px; font-size: 11px; z-index: 5; }
+.label.left { left: 8px; }
+.label.right { right: 8px; }
+.drop-zone { padding: 40px; border: 2px dashed #333; border-radius: 12px; text-align: center; color: #666; }
+.drop-zone.highlight { border-color: #4a9eff; color: #4a9eff; }
+.inputs { display: flex; gap: 16px; margin-bottom: 16px; }
+.inputs label { cursor: pointer; padding: 8px 16px; background: #1a1a2e; border: 1px solid #333; border-radius: 6px; font-size: 12px; }
+.inputs label:hover { border-color: #4a9eff; }
+</style>
+</head>
+<body>
+<h1>imagediff</h1>
+<div class="inputs">
+  <label>Before: <input type="file" id="before-file" accept="image/*" hidden></label>
+  <label>After: <input type="file" id="after-file" accept="image/*" hidden></label>
+</div>
+<div id="viewer" class="container" style="display:none">
+  <img id="before-img" class="before">
+  <img id="after-img" class="after">
+  <div class="slider"></div>
+  <div class="label left">Before</div>
+  <div class="label right">After</div>
+</div>
+<div id="drop" class="drop-zone">
+  Drop two images (before + after) or use the buttons above
+</div>
+
+<script>
+const viewer = document.getElementById('viewer');
+const beforeImg = document.getElementById('before-img');
+const afterImg = document.getElementById('after-img');
+const drop = document.getElementById('drop');
+const slider = viewer.querySelector('.slider');
+let beforeLoaded = false, afterLoaded = false;
+
+function updateSlider(x) {
+  const rect = viewer.getBoundingClientRect();
+  let pct = ((x - rect.left) / rect.width) * 100;
+  pct = Math.max(0, Math.min(100, pct));
+  slider.style.left = pct + '%';
+  afterImg.style.clipPath = `inset(0 0 0 ${pct}%)`;
+}
+
+viewer.addEventListener('mousedown', (e) => {
+  const move = (ev) => updateSlider(ev.clientX);
+  const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); };
+  document.addEventListener('mousemove', move);
+  document.addEventListener('mouseup', up);
+  updateSlider(e.clientX);
+});
+
+viewer.addEventListener('touchstart', (e) => {
+  const move = (ev) => updateSlider(ev.touches[0].clientX);
+  const end = () => { document.removeEventListener('touchmove', move); document.removeEventListener('touchend', end); };
+  document.addEventListener('touchmove', move);
+  document.addEventListener('touchend', end);
+  updateSlider(e.touches[0].clientX);
+});
+
+// Drag and drop
+let files = [];
+document.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('highlight'); });
+document.addEventListener('dragleave', () => drop.classList.remove('highlight'));
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  drop.classList.remove('highlight');
+  for (const f of e.dataTransfer.files) {
+    if (f.type.startsWith('image/')) files.push(f);
+  }
+  if (files.length >= 2) showImages(files[0], files[1]);
+});
+
+// File inputs
+document.getElementById('before-file').addEventListener('change', (e) => {
+  if (e.target.files[0]) { beforeImg.src = URL.createObjectURL(e.target.files[0]); beforeLoaded = true; checkReady(); }
+});
+document.getElementById('after-file').addEventListener('change', (e) => {
+  if (e.target.files[0]) { afterImg.src = URL.createObjectURL(e.target.files[0]); afterLoaded = true; checkReady(); }
+});
+
+function showImages(before, after) {
+  beforeImg.src = URL.createObjectURL(before);
+  afterImg.src = URL.createObjectURL(after);
+  beforeLoaded = afterLoaded = true;
+  checkReady();
+}
+
+function checkReady() {
+  if (beforeLoaded && afterLoaded) {
+    viewer.style.display = 'block';
+    drop.style.display = 'none';
+    updateSlider(viewer.getBoundingClientRect().left + viewer.getBoundingClientRect().width / 2);
+  }
+}
+</script>
+</body>
+</html>
